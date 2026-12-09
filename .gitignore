@@ -6,3 +6,8 @@ coverage/
 dist/
 # Test output logs
 *.txt
+# Local backup files
+*.backup
+*.encoding-backup
+
+*backup*

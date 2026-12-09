@@ -27,9 +27,42 @@ function Alerts() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  // Load alerts when the page opens.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    api
+      .get("/alerts", { signal: controller.signal })
+      .then((response) => {
+        setAlerts(response.data.alerts || []);
+      })
+      .catch((err) => {
+        if (err.code === "ERR_CANCELED") {
+          return;
+        }
+
+        console.error("Unable to load alerts:", err);
+        setError(
+          err.response?.data?.message || "Unable to load price alerts.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  // Refresh alerts when requested.
   const loadAlerts = async () => {
     try {
       setError("");
+      setIsLoading(true);
+
       const response = await api.get("/alerts");
       setAlerts(response.data.alerts || []);
     } catch (err) {
@@ -40,10 +73,7 @@ function Alerts() {
     }
   };
 
-  useEffect(() => {
-    loadAlerts();
-  }, []);
-
+  // Create a new price alert.
   const handleCreateAlert = async (event) => {
     event.preventDefault();
 
@@ -76,6 +106,7 @@ function Alerts() {
     }
   };
 
+  // Activate or deactivate an alert.
   const handleToggleAlert = async (alert) => {
     try {
       setError("");
@@ -98,6 +129,7 @@ function Alerts() {
     }
   };
 
+  // Delete an existing alert.
   const handleDeleteAlert = async (id) => {
     try {
       setError("");
@@ -130,10 +162,7 @@ function Alerts() {
         <button
           type="button"
           className="alerts-refresh-button"
-          onClick={() => {
-            setIsLoading(true);
-            loadAlerts();
-          }}
+          onClick={loadAlerts}
           disabled={isLoading}
         >
           <RefreshCw size={16} />

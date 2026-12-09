@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState } from "react";
+
+import { useEffect, useState } from "react";
+import { AuthContext } from "./authContextValue";
 
 import {
   getCurrentUser,
@@ -8,8 +10,6 @@ import {
   removeToken,
   saveToken,
 } from "../services/authService";
-
-const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -28,7 +28,7 @@ export const AuthProvider = ({ children }) => {
       try {
         const response = await getCurrentUser();
         setUser(response.user);
-      } catch (error) {
+      } catch {
         removeToken();
         setUser(null);
       } finally {
@@ -74,16 +74,9 @@ export const AuthProvider = ({ children }) => {
     logout,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-// Access authentication details from any component.
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside an AuthProvider");
-  }
-
-  return context;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 };

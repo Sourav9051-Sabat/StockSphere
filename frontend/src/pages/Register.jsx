@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -13,7 +13,7 @@ import {
   ChartNoAxesCombined,
 } from "lucide-react";
 
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import "./Auth.css";
 
 function Register() {
@@ -317,13 +317,13 @@ function Register() {
             <div className="register-security">
               <ShieldCheck size={17} />
               <span>
-                Secure authentication · Virtual funds · No real money involved
+                Secure authentication Â· Virtual funds Â· No real money involved
               </span>
             </div>
           </div>
 
           <footer className="register-footer">
-            © 2026 StockSphere. Built for learning and paper trading.
+            Â© 2026 StockSphere. Built for learning and paper trading.
           </footer>
         </section>
       </div>

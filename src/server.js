@@ -7,7 +7,6 @@ const mongoose = require("mongoose");
 const http = require("http");
 
 const { checkPriceAlerts } = require("./services/alertMonitoringService");
-
 const { initializeSocket } = require("./services/socketService");
 
 let server;
@@ -39,7 +38,10 @@ const closeSocketServer = async () => {
   }
 
   const socketServer = io;
+  io = null;
 
+  // Always close Socket.IO, even if the HTTP server
+  // failed to start listening.
   await new Promise((resolve, reject) => {
     try {
       socketServer.close((error) => {
@@ -54,8 +56,6 @@ const closeSocketServer = async () => {
       reject(error);
     }
   });
-
-  io = null;
 };
 
 const cleanupStartupResources = async () => {
@@ -65,14 +65,12 @@ const cleanupStartupResources = async () => {
   }
 
   try {
-    // Close Socket.IO and its underlying HTTP server.
     await closeSocketServer();
   } catch (error) {
     console.error("Socket.IO startup cleanup failed:", error.message);
   }
 
   try {
-    // Close HTTP server if it is still listening.
     await closeHttpServer();
   } catch (error) {
     console.error("HTTP server startup cleanup failed:", error.message);
@@ -161,9 +159,7 @@ const performShutdown = async (signal) => {
     }
 
     // Close Socket.IO and its underlying HTTP server.
-    if (io) {
-      await closeSocketServer();
-    }
+    await closeSocketServer();
 
     // Close HTTP server if it is still listening.
     await closeHttpServer();

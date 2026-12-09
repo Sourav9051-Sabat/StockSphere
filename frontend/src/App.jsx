@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -18,16 +18,21 @@ import {
   Settings,
   ShieldCheck,
   Star,
+  UserRound,
   Wallet,
   X,
 } from "lucide-react";
 
-import { useAuth } from "./context/AuthContext";
+import { useAuth } from "./context/useAuth";
 import api from "./services/api";
 import Watchlist from "./pages/Watchlist";
 import Markets from "./pages/Markets";
 import Portfolio from "./pages/Portfolio";
 import Alerts from "./pages/Alerts";
+import SettingsPage from "./pages/Settings";
+import Profile from "./pages/Profile";
+import Notifications from "./pages/Notifications";
+import Support from "./pages/Support";
 import "./App.css";
 
 const initialStocks = [
@@ -107,6 +112,7 @@ function App() {
   const [orderType, setOrderType] = useState("BUY");
   const [quantity, setQuantity] = useState("1");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const [watchlist, setWatchlist] = useState([]);
   const [isUpdatingWatchlist, setIsUpdatingWatchlist] = useState(false);
@@ -133,13 +139,14 @@ function App() {
     [stocks, searchTerm],
   );
 
-  const showNotification = (message) => {
+  // Display a notification message.
+  const showNotification = useCallback((message) => {
     setNotification(message);
     window.setTimeout(() => setNotification(""), 3000);
-  };
+  }, []);
 
   // Load wallet, portfolio and order history.
-  const refreshAccountData = async () => {
+  const refreshAccountData = useCallback(async () => {
     try {
       const [walletResponse, portfolioResponse, historyResponse] =
         await Promise.all([
@@ -159,10 +166,10 @@ function App() {
         error.response?.data?.message || "Unable to load your account data.",
       );
     }
-  };
+  }, [showNotification]);
 
   // Load saved watchlist from backend.
-  const refreshWatchlist = async () => {
+  const refreshWatchlist = useCallback(async () => {
     try {
       const response = await api.get("/watchlist");
       setWatchlist(response.data.stocks || []);
@@ -173,12 +180,19 @@ function App() {
         error.response?.data?.message || "Unable to load your watchlist.",
       );
     }
-  };
+  }, [showNotification]);
 
+  // Load account information and watchlist when the dashboard opens.
   useEffect(() => {
-    refreshAccountData();
-    refreshWatchlist();
-  }, []);
+    const timeoutId = window.setTimeout(() => {
+      void refreshAccountData();
+      void refreshWatchlist();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [refreshAccountData, refreshWatchlist]);
 
   const realizedProfitLoss = transactions.reduce(
     (total, transaction) => total + (transaction.realizedProfitLoss || 0),
@@ -271,9 +285,23 @@ function App() {
     }
   };
 
+  // Navigate between dashboard pages.
   const handleNavigation = (page) => {
     setActivePage(page);
     setSidebarOpen(false);
+    setProfileMenuOpen(false);
+  };
+
+  // Open the wallet section on the Overview dashboard.
+  const handleOpenWallet = () => {
+    handleNavigation("Overview");
+
+    window.setTimeout(() => {
+      document.querySelector(".wallet-card")?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 100);
   };
 
   const handleMarketTrade = (symbol) => {
@@ -399,16 +427,20 @@ function App() {
           <div className="sidebar-label">PREFERENCES</div>
 
           <button
-            className="nav-item"
-            onClick={() => showNotification("Settings will be available soon.")}
+            className={`nav-item ${
+              activePage === "Settings" ? "nav-active" : ""
+            }`}
+            onClick={() => handleNavigation("Settings")}
           >
             <Settings size={19} />
             <span>Settings</span>
           </button>
 
           <button
-            className="nav-item"
-            onClick={() => showNotification("Help center coming soon.")}
+            className={`nav-item ${
+              activePage === "Help & Support" ? "nav-active" : ""
+            }`}
+            onClick={() => handleNavigation("Help & Support")}
           >
             <CircleHelp size={19} />
             <span>Help & Support</span>
@@ -460,17 +492,125 @@ function App() {
             <button
               className="icon-button notification-button"
               aria-label="Notifications"
-              onClick={() => showNotification("You are all caught up!")}
+              onClick={() => handleNavigation("Notifications")}
             >
               <Bell size={19} />
               <span />
             </button>
 
-            <div className="topbar-avatar">{userInitials}</div>
+            {/* Interactive profile dropdown */}
+            <div
+              className="profile-menu-container"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setProfileMenuOpen(false);
+                }
+              }}
+            >
+              <button
+                type="button"
+                className="topbar-avatar profile-avatar-button"
+                onClick={() => setProfileMenuOpen((current) => !current)}
+                aria-label="Open profile menu"
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="true"
+              >
+                {userInitials}
+                <ChevronDown size={14} />
+              </button>
+
+              {profileMenuOpen && (
+                <div className="profile-dropdown">
+                  <div className="profile-dropdown-header">
+                    <div className="avatar">{userInitials}</div>
+
+                    <div>
+                      <strong>{user?.name || "StockSphere User"}</strong>
+                      <span>{user?.email || "Free account"}</span>
+                    </div>
+                  </div>
+
+                  <div className="profile-dropdown-divider" />
+
+                  <button
+                    type="button"
+                    className="profile-dropdown-item"
+                    onClick={() => handleNavigation("My Profile")}
+                  >
+                    <UserRound size={17} />
+                    <span>My Profile</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="profile-dropdown-item"
+                    onClick={handleOpenWallet}
+                  >
+                    <Wallet size={17} />
+                    <span>My Wallet</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="profile-dropdown-item"
+                    onClick={() => handleNavigation("Settings")}
+                  >
+                    <Settings size={17} />
+                    <span>Account Settings</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="profile-dropdown-item"
+                    onClick={() => handleNavigation("Notifications")}
+                  >
+                    <Bell size={17} />
+                    <span>Notifications</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="profile-dropdown-item"
+                    onClick={() => handleNavigation("Help & Support")}
+                  >
+                    <CircleHelp size={17} />
+                    <span>Help & Support</span>
+                  </button>
+
+                  <div className="profile-dropdown-divider" />
+
+                  <button
+                    type="button"
+                    className="profile-dropdown-item profile-logout"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handleLogout();
+                    }}
+                  >
+                    <LogOut size={17} />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
-        {activePage === "Alerts" ? (
+        {activePage === "Notifications" ? (
+          <div className="dashboard-content">
+            <Notifications />
+          </div>
+        ) : activePage === "My Profile" ? (
+          <div className="dashboard-content">
+            <Profile user={user} />
+          </div>
+        ) : activePage === "Settings" ? (
+          <div className="dashboard-content">
+            <SettingsPage user={user} onLogout={handleLogout} />
+          </div>
+        ) : activePage === "Help & Support" ? (
+          <Support />
+        ) : activePage === "Alerts" ? (
           <div className="dashboard-content">
             <Alerts />
           </div>
@@ -705,10 +845,6 @@ function App() {
                     </div>
                   </div>
                 </div>
-
-                <div className="chart-note">
-                  Historical portfolio chart integration is coming next.
-                </div>
               </article>
 
               <article className="panel order-panel">
@@ -828,9 +964,9 @@ function App() {
 
                 <div className="stock-table">
                   <div className="stock-table-header">
-                    <span>Company</span>
-                    <span>Price</span>
-                    <span>Change</span>
+                    <span>Stock</span>
+                    <span>Market price</span>
+                    <span>Daily change</span>
                     <span>Watch</span>
                   </div>
 
@@ -844,15 +980,13 @@ function App() {
                         <button
                           className="stock-name"
                           onClick={() => setSelectedStock(stock.symbol)}
+                          aria-label={`Select ${stock.symbol}`}
                         >
                           <span className="stock-symbol-icon">
                             {stock.symbol.slice(0, 1)}
                           </span>
 
-                          <span>
-                            <strong>{stock.symbol}</strong>
-                            <small>{stock.name}</small>
-                          </span>
+                          <strong>{stock.symbol}</strong>
                         </button>
 
                         <strong className="stock-price">

@@ -22,11 +22,16 @@ const snapshotRoutes = require("./routes/snapshotRoutes");
 
 const app = express();
 
+const allowedOrigins = [
+  env.FRONTEND_URL,
+  "http://localhost:4173",
+];
+
 app.use(helmet());
 
 app.use(
   cors({
-    origin: env.FRONTEND_URL,
+    origin: allowedOrigins,
   })
 );
 
